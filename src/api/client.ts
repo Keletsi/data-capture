@@ -2,6 +2,7 @@
 import type {
   AuthStatus,
   BootstrapPayload,
+  BusinessType,
   GoogleStatus,
   HealthPayload,
   PublicUser,
@@ -69,10 +70,14 @@ export interface LoginResult {
 
 export type Scope = 'all' | 'mine';
 
-const queryString = (q: string, scope: Scope) => {
+/** Card filter: one business type, or `all` for everything. */
+export type TypeFilter = BusinessType | 'all';
+
+const queryString = (q: string, scope: Scope, type: TypeFilter = 'all') => {
   const params = new URLSearchParams();
   if (q.trim()) params.set('q', q.trim());
   if (scope === 'mine') params.set('scope', 'mine');
+  if (type === 'salon' || type === 'coffee') params.set('type', type);
   const value = params.toString();
   return value ? `?${value}` : '';
 };
@@ -116,8 +121,8 @@ export const api = {
 
   bootstrap: () => request<BootstrapPayload>('/api/bootstrap'),
 
-  salons: (q = '', scope: Scope = 'all') =>
-    request<{ items: Salon[]; stats: Stats }>(`/api/salons${queryString(q, scope)}`),
+  salons: (q = '', scope: Scope = 'all', type: TypeFilter = 'all') =>
+    request<{ items: Salon[]; stats: Stats }>(`/api/salons${queryString(q, scope, type)}`),
 
   createSalon: (input: SalonInput) =>
     request<{ salon: Salon }>('/api/salons', { method: 'POST', body: JSON.stringify(input) }),
@@ -131,8 +136,9 @@ export const api = {
   deleteSalon: (id: string) =>
     request<{ ok: boolean }>(`/api/salons/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
-  exportText: (q = '', scope: Scope = 'all') => fetchText(exportUrl('txt', q, scope)),
+  exportText: (q = '', scope: Scope = 'all', type: TypeFilter = 'all') =>
+    fetchText(exportUrl('txt', q, scope, type)),
 };
 
-export const exportUrl = (kind: 'csv' | 'txt', q = '', scope: Scope = 'all') =>
-  `/api/export.${kind}${queryString(q, scope)}`;
+export const exportUrl = (kind: 'csv' | 'txt', q = '', scope: Scope = 'all', type: TypeFilter = 'all') =>
+  `/api/export.${kind}${queryString(q, scope, type)}`;

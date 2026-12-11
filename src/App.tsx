@@ -8,12 +8,13 @@ import { SalonForm } from './components/SalonForm';
 import { TopBar } from './components/TopBar';
 import { Logo } from './components/ui';
 import { useAppStore } from './store/appStore';
-import type { Salon } from './api/types';
+import type { BusinessType, Salon } from './api/types';
 
 const App = () => {
   const { user, authChecked, ready, initError, init, view, logout, toast } = useAppStore();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Salon | null>(null);
+  const [newType, setNewType] = useState<BusinessType>('salon');
   const initedFor = useRef<string | null>(null);
 
   useEffect(() => {
@@ -41,7 +42,8 @@ const App = () => {
     if (!user) initedFor.current = null;
   }, [user, init]);
 
-  const openNew = () => {
+  const openNew = (type: BusinessType = 'salon') => {
+    setNewType(type);
     setEditing(null);
     setFormOpen(true);
   };
@@ -94,6 +96,7 @@ const App = () => {
       {formOpen ? (
         <SalonForm
           salon={editing}
+          defaultType={editing ? undefined : newType}
           onClose={() => {
             setFormOpen(false);
             setEditing(null);

@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as auth from './auth.mjs';
 import * as store from './store.mjs';
-import { buildCsv, buildText, exportStamp } from './export.mjs';
+import { buildCsv, buildText, businessTypeLabel, cardBusinessType, exportStamp } from './export.mjs';
 import { firebaseWebConfig, lookupIdToken } from './firebase-web.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -94,7 +94,49 @@ const cleanInterest = (value) => {
   return INTEREST_LABELS[raw.toLowerCase()] || raw;
 };
 
+/**
+ * Business type is the separator between salon cards and coffee-shop cards.
+ * Legacy cards carry none; they resolve to `salon`.
+ */
+const BUSINESS_TYPE_LABELS = {
+  coffee: 'coffee',
+  'coffee shop': 'coffee',
+  cafe: 'coffee',
+  'café': 'coffee',
+  'coffee-shop': 'coffee',
+  'coffee_shop': 'coffee',
+  salon: 'salon',
+  'hair salon': 'salon',
+  hair: 'salon',
+};
+
+const normaliseBusinessType = (value, fallback = 'salon') => {
+  const raw = text(value, 40).toLowerCase();
+  if (raw && BUSINESS_TYPE_LABELS[raw]) return BUSINESS_TYPE_LABELS[raw];
+  return fallback === 'coffee' ? 'coffee' : 'salon';
+};
+
+const cleanBusinessType = (value, fallback = 'salon') => normaliseBusinessType(value, fallback);
+
+/** Query/export filter: `salon`, `coffee`, or '' for everything. */
+const cleanTypeFilter = (value) => {
+  const raw = text(value, 40).toLowerCase();
+  if (!raw) return '';
+  return BUSINESS_TYPE_LABELS[raw] || '';
+};
+
+/** Keep salon and coffee-shop exports in separate files. */
+const exportBase = (type) => {
+  if (type === 'coffee') return 'coffee-shops';
+  if (type === 'salon') return 'salon-cards';
+  return 'business-cards';
+};
+
 const cleanSalon = (body, existing = null) => {
+  const businessType = cleanBusinessType(
+    body.businessType ?? body.type ?? existing?.businessType,
+    existing?.businessType || 'salon'
+  );
   const salonName = text(body.salonName ?? existing?.salonName, 120);
   const ownerName = text(body.ownerName ?? existing?.ownerName, 120);
   const contactNumber = text(body.contactNumber ?? existing?.contactNumber, 40);
@@ -112,19 +154,35 @@ const cleanSalon = (body, existing = null) => {
 
   // Only the salon name is mandatory. Reps often capture a name and number on
   // the spot, so blank fields are stored and exported as empty cells.
-  if (salonName.length < 2) throw new Error('Add the salon name');
+  if (salonName.length < 2) {
+    throw new Error(`Add the ${businessType === 'coffee' ? 'coffee shop' : 'salon'} name`);
+  }
   if (email && !EMAIL_RE.test(email)) throw new Error('Add a valid email address');
 
-  return { salonName, ownerName, contactNumber, email, address, interest, notes, meetingAt };
+  return { businessType, salonName, ownerName, contactNumber, email, address, interest, notes, meetingAt };
 };
 
 const canSee = (user, salon) => auth.isAdminRole(user.role) || salon.capturedById === user.id;
 
 const visible = (user, salons) => salons.filter((salon) => canSee(user, salon));
 
+const salonTypeOf = (salon) => cardBusinessType(salon, 'salon');
+
 const matchesQuery = (salon, query) => {
   if (!query) return true;
-  const haystack = [salon.salonName, salon.ownerName, salon.contactNumber, salon.email, salon.address, salon.interest, salon.notes, salon.capturedBy]
+  const type = salonTypeOf(salon);
+  const haystack = [
+    salon.salonName,
+    salon.ownerName,
+    salon.contactNumber,
+    salon.email,
+    salon.address,
+    salon.interest,
+    salon.notes,
+    salon.capturedBy,
+    type,
+    businessTypeLabel(type),
+  ]
     .join(' ')
     .toLowerCase();
   return haystack.includes(query.toLowerCase());
@@ -132,10 +190,14 @@ const matchesQuery = (salon, query) => {
 
 const byNewest = (a, b) => String(b.createdAt).localeCompare(String(a.createdAt));
 
-const scopedSalons = async (user, { q = '', scope = '' } = {}) => {
+const scopedSalons = async (user, { q = '', scope = '', type = '' } = {}) => {
   const all = await store.all('salons');
   const own = scope === 'mine' ? all.filter((salon) => salon.capturedById === user.id) : visible(user, all);
-  return own.filter((salon) => matchesQuery(salon, q)).sort(byNewest);
+  const wanted = type === 'salon' || type === 'coffee' ? type : '';
+  return own
+    .filter((salon) => (wanted ? salonTypeOf(salon) === wanted : true))
+    .filter((salon) => matchesQuery(salon, q))
+    .sort(byNewest);
 };
 
 const computeStats = (visibleSalons, allSalons, user) => {
@@ -148,6 +210,8 @@ const computeStats = (visibleSalons, allSalons, user) => {
   return {
     total: visibleSalons.length,
     mine: mine.length,
+    salons: visibleSalons.filter((salon) => salonTypeOf(salon) === 'salon').length,
+    coffee: visibleSalons.filter((salon) => salonTypeOf(salon) === 'coffee').length,
     thisWeek: visibleSalons.filter((salon) => new Date(salon.createdAt).getTime() >= weekAgo).length,
     contactable: visibleSalons.filter((salon) => EMAIL_RE.test(salon.email || '') && salon.contactNumber).length,
     meetings: visibleSalons.filter(
@@ -459,7 +523,8 @@ export const handler = async (req, res) => {
       if (!user) return;
       const q = text(url.searchParams.get('q'), 160);
       const scope = url.searchParams.get('scope') === 'mine' ? 'mine' : '';
-      const salons = await scopedSalons(user, { q, scope });
+      const type = cleanTypeFilter(url.searchParams.get('type'));
+      const salons = await scopedSalons(user, { q, scope, type });
       const allSalons = await store.all('salons');
       return json(res, 200, { items: salons, stats: computeStats(salons, allSalons, user) });
     }
@@ -519,13 +584,14 @@ export const handler = async (req, res) => {
       if (!user) return;
       const q = text(url.searchParams.get('q'), 160);
       const scope = url.searchParams.get('scope') === 'mine' ? 'mine' : '';
-      const salons = await scopedSalons(user, { q, scope });
+      const type = cleanTypeFilter(url.searchParams.get('type'));
+      const salons = await scopedSalons(user, { q, scope, type });
       res.writeHead(200, {
         'content-type': 'text/csv; charset=utf-8',
-        'content-disposition': `attachment; filename="salon-cards-${exportStamp()}.csv"`,
+        'content-disposition': `attachment; filename="${exportBase(type)}-${exportStamp()}.csv"`,
         'cache-control': 'no-store',
       });
-      res.end(buildCsv(salons));
+      res.end(buildCsv(salons, type));
       return;
     }
 
@@ -534,13 +600,14 @@ export const handler = async (req, res) => {
       if (!user) return;
       const q = text(url.searchParams.get('q'), 160);
       const scope = url.searchParams.get('scope') === 'mine' ? 'mine' : '';
-      const salons = await scopedSalons(user, { q, scope });
+      const type = cleanTypeFilter(url.searchParams.get('type'));
+      const salons = await scopedSalons(user, { q, scope, type });
       res.writeHead(200, {
         'content-type': 'text/plain; charset=utf-8',
-        'content-disposition': `attachment; filename="salon-cards-${exportStamp()}.txt"`,
+        'content-disposition': `attachment; filename="${exportBase(type)}-${exportStamp()}.txt"`,
         'cache-control': 'no-store',
       });
-      res.end(buildText(salons));
+      res.end(buildText(salons, type));
       return;
     }
 

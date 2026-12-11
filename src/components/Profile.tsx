@@ -7,7 +7,10 @@ import { KPI, formatDate, initials, isAdminUser, roleLabel } from './ui';
 const COLORS = ['#f2a8c4', '#f5c76b', '#a78bfa', '#67d8c4', '#f08a8a', '#8ec5ff'];
 
 export const Profile = () => {
-  const { user, stats, store, secrets, updateProfile, showToast, logout } = useAppStore();
+  const { user, salons, stats, store, secrets, updateProfile, showToast, logout } = useAppStore();
+  const mine = salons.filter((row) => row.capturedById === user?.id);
+  const coffeeCards = mine.filter((row) => (row.businessType ?? 'salon') === 'coffee').length;
+  const salonCards = mine.length - coffeeCards;
   const [name, setName] = useState(user?.name || '');
   const [phone, setPhone] = useState(user?.phone || '');
   const [color, setColor] = useState(user?.color || COLORS[0]);
@@ -77,7 +80,8 @@ export const Profile = () => {
           </div>
           <div className="muted" style={{ fontSize: 12.5 }}>{user?.email}</div>
           <div className="faint" style={{ fontSize: 10.5, marginTop: 4 }}>
-            Member since {formatDate(user?.createdAt)} · {stats.mine} card{stats.mine === 1 ? '' : 's'} captured
+            Member since {formatDate(user?.createdAt)} · {stats.mine} card{stats.mine === 1 ? '' : 's'} captured ·{' '}
+            {salonCards} salon{salonCards === 1 ? '' : 's'} · {coffeeCards} coffee shop{coffeeCards === 1 ? '' : 's'}
           </div>
         </div>
         <div className="kpi-mini">

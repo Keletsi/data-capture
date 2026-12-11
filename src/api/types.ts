@@ -1,5 +1,8 @@
 export type Role = 'rep' | 'admin' | 'superadmin';
 
+/** What kind of business a card captures. Legacy cards without it are salons. */
+export type BusinessType = 'salon' | 'coffee';
+
 export interface PublicUser {
   id: string;
   name: string;
@@ -15,6 +18,8 @@ export interface PublicUser {
 
 export interface Salon {
   id: string;
+  /** Missing on legacy cards; treat those as `salon`. */
+  businessType?: BusinessType;
   salonName: string;
   ownerName: string;
   contactNumber: string;
@@ -30,6 +35,8 @@ export interface Salon {
 }
 
 export interface SalonInput {
+  /** Defaults to `salon` on create. */
+  businessType?: BusinessType;
   salonName: string;
   ownerName: string;
   contactNumber: string;
@@ -43,6 +50,10 @@ export interface SalonInput {
 export interface Stats {
   total: number;
   mine: number;
+  /** Visible salon cards (legacy cards without a type count as salons). */
+  salons: number;
+  /** Visible coffee-shop cards. */
+  coffee: number;
   thisWeek: number;
   contactable: number;
   meetings: number;

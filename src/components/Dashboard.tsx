@@ -1,18 +1,20 @@
 import { useMemo, useState } from 'react';
 import {
   ClipboardCopy,
+  Coffee,
   Download,
   FileSpreadsheet,
   FileText,
   Plus,
+  Scissors,
   Search,
   Sparkles,
   Users,
 } from 'lucide-react';
-import { api, exportUrl, type Scope } from '../api/client';
-import { cardText, salonInitials } from '../lib/cardText';
+import { api, exportUrl, type Scope, type TypeFilter } from '../api/client';
+import { businessTypeLabel, cardText, salonInitials } from '../lib/cardText';
 import { useAppStore } from '../store/appStore';
-import type { Salon } from '../api/types';
+import type { BusinessType, Salon } from '../api/types';
 import { SalonCard } from './SalonCard';
 import { EmptyState, KPI, isAdminUser } from './ui';
 
@@ -20,32 +22,81 @@ export const Dashboard = ({
   onNew,
   onEdit,
 }: {
-  onNew: () => void;
+  onNew: (type?: BusinessType) => void;
   onEdit: (salon: Salon) => void;
 }) => {
   const { user, salons, stats, showToast, deleteSalon } = useAppStore();
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<Scope>(isAdminUser(user) ? 'all' : 'mine');
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [copying, setCopying] = useState(false);
+
+  const counts = useMemo(() => {
+    let salon = 0;
+    let coffee = 0;
+    for (const row of salons) {
+      if ((row.businessType ?? 'salon') === 'coffee') coffee += 1;
+      else salon += 1;
+    }
+    return { salon, coffee };
+  }, [salons]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return salons
-      .filter((salon) => (scope === 'mine' ? salon.capturedById === user?.id : true))
-      .filter((salon) => {
+      .filter((row) => (scope === 'mine' ? row.capturedById === user?.id : true))
+      .filter((row) => typeFilter === 'all' || (row.businessType ?? 'salon') === typeFilter)
+      .filter((row) => {
         if (!needle) return true;
-        return [salon.salonName, salon.ownerName, salon.contactNumber, salon.email, salon.address, salon.interest, salon.notes, salon.capturedBy]
+        return [
+          row.salonName,
+          row.ownerName,
+          row.contactNumber,
+          row.email,
+          row.address,
+          row.interest,
+          row.notes,
+          row.capturedBy,
+          businessTypeLabel(row.businessType),
+        ]
           .join(' ')
           .toLowerCase()
           .includes(needle);
       });
-  }, [salons, query, scope, user?.id]);
+  }, [salons, query, scope, typeFilter, user?.id]);
+
+  const exportType: TypeFilter = typeFilter;
+  const typeNoun = typeFilter === 'coffee' ? 'coffee shop' : typeFilter === 'salon' ? 'salon' : 'card';
+  const plural = typeFilter === 'coffee' ? 'coffee shops' : typeFilter === 'salon' ? 'salons' : 'cards';
+
+  const listDetail = [
+    query ? `matching “${query}”` : '',
+    typeFilter === 'coffee' ? 'coffee shops only' : typeFilter === 'salon' ? 'salons only' : '',
+    !query && typeFilter === 'all' ? 'newest first' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const emptyTitle = query
+    ? `No ${plural} match “${query}”`
+    : salons.length === 0
+      ? 'No cards captured yet'
+      : `No ${plural} captured yet`;
+  const emptyHint = query
+    ? 'Try a different name, owner, number, address or type.'
+    : typeFilter !== 'all'
+      ? `Switch the filter to All, or capture a ${typeNoun} to start one.`
+      : 'Add a salon or coffee shop name to create your first card — every other field can stay blank.';
+  const EmptyIcon = typeFilter === 'coffee' ? Coffee : typeFilter === 'salon' ? Scissors : Plus;
+  const emptyTint = typeFilter === 'coffee' ? 'var(--gold)' : 'var(--accent)';
 
   const copyAll = async () => {
     if (copying) return;
     setCopying(true);
     try {
-      const text = filtered.length ? filtered.map(cardText).join('\n\n----------------------------------------\n\n') : await api.exportText(query, scope);
+      const text = filtered.length
+        ? filtered.map(cardText).join('\n\n----------------------------------------\n\n')
+        : await api.exportText(query, scope, exportType);
       if (!text.trim()) {
         showToast('There are no cards to copy yet');
         return;
@@ -68,19 +119,27 @@ export const Dashboard = ({
       <section className="hero">
         <div className="hero-copy">
           <span className="eyebrow"><Sparkles size={12} /> Capture desk</span>
-          <h1>Salons worth a follow-up.</h1>
+          <h1>Salons and coffee shops worth a follow-up.</h1>
           <p>
-            Capture a salon once, note whether they are interested, and each card saves to your profile — ready to
-            hand over as text or a spreadsheet.
+            Capture a salon or coffee shop once, note whether they are interested, and each card saves to your
+            profile — ready to hand over as text or a spreadsheet. Salons and coffee shops always export separately.
           </p>
           <div className="row wrap" style={{ gap: 8 }}>
-            <button className="btn" onClick={onNew}><Plus size={14} /> Capture a salon</button>
+            <button className="btn" onClick={() => onNew('salon')}><Plus size={14} /> Capture a salon</button>
+            <button className="btn btn-ghost coffee" onClick={() => onNew('coffee')}>
+              <Coffee size={14} /> Capture a coffee shop
+            </button>
             <span className="hero-note">{stats.total} visible · {stats.contactable} ready to send</span>
           </div>
         </div>
         <div className="hero-orbit" aria-hidden="true">
           <div className="orbit-card">
-            <div className="orbit-avatar">{salonInitials(filtered[0]?.salonName || 'Salon Card')}</div>
+            <div
+              className="orbit-avatar"
+              style={{ background: (filtered[0]?.businessType ?? 'salon') === 'coffee' ? 'var(--gold-grad)' : undefined }}
+            >
+              {salonInitials(filtered[0]?.salonName || 'Salon Card')}
+            </div>
             <div>
               <b>{filtered[0]?.salonName || 'Your first card'}</b>
               <span>{filtered[0]?.ownerName || 'Owner name'}</span>
@@ -92,6 +151,8 @@ export const Dashboard = ({
 
       <section className="kpi-grid">
         <KPI label="Visible cards" value={stats.total} foot="Your access scope" tone="rose" />
+        <KPI label="Salon cards" value={counts.salon} foot="Saved as salons" tone="rose" />
+        <KPI label="Coffee shop cards" value={counts.coffee} foot="Saved as coffee shops" tone="gold" />
         <KPI label="Captured by you" value={stats.mine} foot="On your profile" tone="gold" />
         <KPI label="Added this week" value={stats.thisWeek} foot="Last 7 days" tone="violet" />
         <KPI label="Meetings booked" value={stats.meetings} foot="Upcoming, from the form" tone="gold" />
@@ -103,10 +164,34 @@ export const Dashboard = ({
           <Search size={14} />
           <input
             className="field"
-            placeholder="Search salon, owner, phone, email, address…"
+            placeholder="Search salon, coffee shop, owner, phone, email…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
+        </div>
+
+        <div className="segmented" role="group" aria-label="Card type filter">
+          <button
+            className={typeFilter === 'all' ? 'active' : ''}
+            aria-pressed={typeFilter === 'all'}
+            onClick={() => setTypeFilter('all')}
+          >
+            All <span className="seg-count">{counts.salon + counts.coffee}</span>
+          </button>
+          <button
+            className={typeFilter === 'salon' ? 'active' : ''}
+            aria-pressed={typeFilter === 'salon'}
+            onClick={() => setTypeFilter('salon')}
+          >
+            Salons <span className="seg-count">{counts.salon}</span>
+          </button>
+          <button
+            className={typeFilter === 'coffee' ? 'active coffee' : 'coffee'}
+            aria-pressed={typeFilter === 'coffee'}
+            onClick={() => setTypeFilter('coffee')}
+          >
+            Coffee shops <span className="seg-count">{counts.coffee}</span>
+          </button>
         </div>
 
         {isAdminUser(user) ? (
@@ -124,31 +209,53 @@ export const Dashboard = ({
           <button className="btn btn-ghost btn-sm" onClick={() => void copyAll()} disabled={copying}>
             <ClipboardCopy size={13} /> {copying ? 'Copying…' : 'Copy text'}
           </button>
-          <a className="btn btn-ghost btn-sm" href={exportUrl('txt', query, scope)} download>
+          <a
+            className="btn btn-ghost btn-sm"
+            href={exportUrl('txt', query, scope, exportType)}
+            download
+            title={`Text export for ${typeFilter === 'all' ? 'all cards' : plural} in the current search and scope`}
+          >
             <FileText size={13} /> .txt
           </a>
-          <a className="btn btn-cyan btn-sm" href={exportUrl('csv', query, scope)} download>
-            <FileSpreadsheet size={13} /> Spreadsheet
+          <a
+            className="btn btn-sm"
+            href={exportUrl('csv', query, scope, 'salon')}
+            download
+            title="Download only salon cards as a spreadsheet"
+          >
+            <FileSpreadsheet size={13} /> Salon spreadsheet
+          </a>
+          <a
+            className="btn btn-coffee btn-sm"
+            href={exportUrl('csv', query, scope, 'coffee')}
+            download
+            title="Download only coffee shop cards as a spreadsheet"
+          >
+            <FileSpreadsheet size={13} /> Coffee shop spreadsheet
           </a>
         </div>
+
+        <p className="toolbar-note">
+          <Download size={11} /> Each export is a separate spreadsheet — salon and coffee shop rows are never mixed.
+        </p>
       </section>
 
       <div className="list-head">
         <div>
           <b>{filtered.length} card{filtered.length === 1 ? '' : 's'}</b>
-          <span>{query ? ` matching “${query}”` : ' · newest first'}</span>
+          <span> · {listDetail}</span>
         </div>
         <span className="faint" style={{ fontSize: 10 }}>
-          <Download size={11} style={{ verticalAlign: -1 }} /> exports follow the current search and scope
+          CSV exports are split by type · copy text and .txt follow the current filter
         </span>
       </div>
 
       {filtered.length === 0 ? (
         <div className="card">
           <EmptyState
-            title={salons.length ? 'No cards match that search' : 'No salons captured yet'}
-            hint={salons.length ? 'Try a different name, owner, number or address.' : 'Add a salon name to create your first card — every other field can stay blank.'}
-            icon={<Plus size={22} style={{ color: 'var(--accent)', marginBottom: 8 }} />}
+            title={emptyTitle}
+            hint={emptyHint}
+            icon={<EmptyIcon size={22} style={{ color: emptyTint, marginBottom: 8 }} />}
           />
         </div>
       ) : (

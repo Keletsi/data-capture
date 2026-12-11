@@ -1,6 +1,7 @@
 /** Central store: session, captured cards, stats, profile and toasts. */
 import { create } from 'zustand';
 import { api } from '../api/client';
+import { businessTypeLabel } from '../lib/cardText';
 import { describeGoogleError, googleSignIn } from '../lib/firebaseAuth';
 import type {
   BootstrapPayload,
@@ -17,6 +18,8 @@ export type View = 'cards' | 'profile';
 export const DEFAULT_STATS: Stats = {
   total: 0,
   mine: 0,
+  salons: 0,
+  coffee: 0,
   thisWeek: 0,
   contactable: 0,
   meetings: 0,
@@ -151,7 +154,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       const { salon } = await api.createSalon(input);
       set({ salons: [salon, ...get().salons] });
       await get().reload();
-      get().showToast(`${salon.salonName} captured and saved`);
+      get().showToast(`${businessTypeLabel(salon.businessType)} captured and saved: ${salon.salonName}`);
       return salon;
     } catch (error) {
       get().showToast(error instanceof Error ? error.message : String(error));
@@ -164,7 +167,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       const { salon } = await api.updateSalon(id, input);
       set({ salons: get().salons.map((row) => (row.id === id ? salon : row)) });
       await get().reload();
-      get().showToast('Card updated');
+      get().showToast(`Card updated (${businessTypeLabel(salon.businessType)})`);
       return salon;
     } catch (error) {
       get().showToast(error instanceof Error ? error.message : String(error));

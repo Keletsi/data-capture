@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { AlertTriangle, Save } from 'lucide-react';
+import { AlertTriangle, Coffee, Save, Scissors } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
-import type { Salon, SalonInput } from '../api/types';
+import type { BusinessType, Salon, SalonInput } from '../api/types';
 import { Modal } from './ui';
 
 const EMPTY: SalonInput = {
@@ -24,10 +24,19 @@ const toLocalInput = (iso?: string) => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
-export const SalonForm = ({ salon, onClose }: { salon: Salon | null; onClose: () => void }) => {
+export const SalonForm = ({
+  salon,
+  onClose,
+  defaultType,
+}: {
+  salon: Salon | null;
+  onClose: () => void;
+  defaultType?: BusinessType;
+}) => {
   const { createSalon, updateSalon } = useAppStore();
-  const [form, setForm] = useState<SalonInput>(
-    salon
+  const [form, setForm] = useState<SalonInput>(() => {
+    const initialType: BusinessType = defaultType ?? salon?.businessType ?? 'salon';
+    return salon
       ? {
           salonName: salon.salonName,
           ownerName: salon.ownerName,
@@ -37,12 +46,17 @@ export const SalonForm = ({ salon, onClose }: { salon: Salon | null; onClose: ()
           interest: salon.interest || '',
           notes: salon.notes || '',
           meetingAt: toLocalInput(salon.meetingAt),
+          businessType: initialType,
         }
-      : EMPTY
-  );
+      : { ...EMPTY, businessType: initialType };
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const type: BusinessType = form.businessType ?? 'salon';
+  const isCoffee = type === 'coffee';
+  const noun = isCoffee ? 'coffee shop' : 'salon';
+  const setType = (next: BusinessType) => setForm((current) => ({ ...current, businessType: next }));
   const set = (key: keyof SalonInput) => (value: string) => setForm((current) => ({ ...current, [key]: value }));
 
   const submit = async (event: FormEvent) => {
@@ -53,6 +67,7 @@ export const SalonForm = ({ salon, onClose }: { salon: Salon | null; onClose: ()
     try {
       const payload: SalonInput = {
         ...form,
+        businessType: type,
         meetingAt: form.meetingAt ? new Date(form.meetingAt).toISOString() : '',
       };
       const saved = salon ? await updateSalon(salon.id, payload) : await createSalon(payload);
@@ -64,11 +79,30 @@ export const SalonForm = ({ salon, onClose }: { salon: Salon | null; onClose: ()
   };
 
   return (
-    <Modal title={salon ? `Edit ${salon.salonName}` : 'Capture a salon'} onClose={onClose}>
+    <Modal title={salon ? `Edit ${salon.salonName}` : `Capture a ${noun}`} onClose={onClose}>
       <form onSubmit={submit}>
+        <div className="type-select" role="group" aria-label="Card type">
+          <button
+            type="button"
+            className={type === 'salon' ? 'active' : ''}
+            aria-pressed={type === 'salon'}
+            onClick={() => setType('salon')}
+          >
+            <Scissors size={14} /> Salon
+          </button>
+          <button
+            type="button"
+            className={`coffee ${type === 'coffee' ? 'active' : ''}`.trim()}
+            aria-pressed={type === 'coffee'}
+            onClick={() => setType('coffee')}
+          >
+            <Coffee size={14} /> Coffee shop
+          </button>
+        </div>
+
         <p className="modal-hint">
-          Only the salon name is needed. Fill in whatever the owner shares — empty fields simply stay blank on the
-          card and in the spreadsheet.
+          Only the {noun} name is needed. Fill in whatever the owner shares — empty fields simply stay blank on the
+          card and in the {noun} spreadsheet.
         </p>
 
         {error ? (
@@ -80,11 +114,13 @@ export const SalonForm = ({ salon, onClose }: { salon: Salon | null; onClose: ()
 
         <div className="form-grid">
           <div>
-            <label className="field-label" htmlFor="salonName">Salon name</label>
+            <label className="field-label" htmlFor="salonName">
+              {isCoffee ? 'Coffee shop name' : 'Salon name'} <span className="req" aria-hidden="true">*</span>
+            </label>
             <input
               id="salonName"
               className="field"
-              placeholder="Glow Hair Studio"
+              placeholder={isCoffee ? 'Corner Coffee' : 'Glow Hair Studio'}
               value={form.salonName}
               onChange={(event) => set('salonName')(event.target.value)}
               autoFocus
@@ -118,7 +154,7 @@ export const SalonForm = ({ salon, onClose }: { salon: Salon | null; onClose: ()
               id="email"
               className="field"
               type="email"
-              placeholder="owner@salon.co.za"
+              placeholder={isCoffee ? 'owner@coffee.co.za' : 'owner@salon.co.za'}
               value={form.email}
               onChange={(event) => set('email')(event.target.value)}
             />
@@ -128,7 +164,7 @@ export const SalonForm = ({ salon, onClose }: { salon: Salon | null; onClose: ()
             <input
               id="address"
               className="field"
-              placeholder="14 Jacaranda Street, Brackenfell, Cape Town"
+              placeholder={isCoffee ? '2 Roastery Lane, Woodstock, Cape Town' : '14 Jacaranda Street, Brackenfell, Cape Town'}
               value={form.address}
               onChange={(event) => set('address')(event.target.value)}
             />
@@ -162,7 +198,7 @@ export const SalonForm = ({ salon, onClose }: { salon: Salon | null; onClose: ()
             <textarea
               id="notes"
               className="field"
-              placeholder="Best time to call, package interest, follow-up date…"
+              placeholder={isCoffee ? 'Best time to call, wholesale beans, follow-up date…' : 'Best time to call, package interest, follow-up date…'}
               value={form.notes}
               onChange={(event) => set('notes')(event.target.value)}
             />
@@ -171,7 +207,7 @@ export const SalonForm = ({ salon, onClose }: { salon: Salon | null; onClose: ()
 
         <div className="row between" style={{ marginTop: 18 }}>
           <span className="faint" style={{ fontSize: 10.5 }}>
-            Saved to your profile and written to Firebase.
+            {isCoffee ? 'Saved as a coffee shop' : 'Saved as a salon'} — keeps its own spreadsheet.
           </span>
           <div className="row" style={{ gap: 8 }}>
             <button type="button" className="btn btn-subtle btn-sm" onClick={onClose} disabled={busy}>

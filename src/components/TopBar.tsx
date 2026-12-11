@@ -1,8 +1,9 @@
-import { IdCard, LogOut, Plus, UserRound } from 'lucide-react';
+import { Coffee, IdCard, LogOut, Plus, UserRound } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
+import type { BusinessType } from '../api/types';
 import { initials, isAdminUser, roleLabel } from './ui';
 
-export const TopBar = ({ onNew }: { onNew: () => void }) => {
+export const TopBar = ({ onNew }: { onNew: (type?: BusinessType) => void }) => {
   const { user, view, setView, logout } = useAppStore();
 
   return (
@@ -26,8 +27,17 @@ export const TopBar = ({ onNew }: { onNew: () => void }) => {
 
       <div className="spacer" />
 
-      <button className="btn btn-sm" onClick={onNew}>
-        <Plus size={14} /> New salon
+      <button className="btn btn-sm" onClick={() => onNew('salon')} title="New salon card">
+        <Plus size={14} /> New card
+      </button>
+
+      <button
+        className="icon-btn sm coffee"
+        onClick={() => onNew('coffee')}
+        title="New coffee shop"
+        aria-label="New coffee shop"
+      >
+        <Coffee size={14} />
       </button>
 
       <button className="user-chip" onClick={() => setView('profile')} title="Open your profile">

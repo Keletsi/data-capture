@@ -1,4 +1,4 @@
-import type { Salon } from '../api/types';
+import type { BusinessType, Salon } from '../api/types';
 
 const isoDay = (value?: string | null) => {
   if (!value) return '';
@@ -14,9 +14,17 @@ export const dateTimeLabel = (value?: string | null) => {
   return date.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' });
 };
 
+/** Human label for a card's business type; legacy cards are salons. */
+export const businessTypeLabel = (type?: BusinessType): string =>
+  type === 'coffee' ? 'Coffee shop' : 'Salon';
+
 /** The same text block the server exports, so per-card copy is instant. */
 export const cardText = (salon: Salon) => {
-  const lines = [salon.salonName || 'Untitled salon'];
+  const type = salon.businessType === 'coffee' ? 'coffee' : 'salon';
+  const lines = [
+    salon.salonName || (type === 'coffee' ? 'Untitled coffee shop' : 'Untitled salon'),
+    `Business type: ${businessTypeLabel(type)}`,
+  ];
   if (salon.ownerName) lines.push(`Owner: ${salon.ownerName}`);
   if (salon.contactNumber) lines.push(`Contact: ${salon.contactNumber}`);
   if (salon.email) lines.push(`Email: ${salon.email}`);

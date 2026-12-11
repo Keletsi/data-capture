@@ -1,7 +1,8 @@
 /** Presentational atoms shared across views. */
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, Copy, X } from 'lucide-react';
-import type { PublicUser } from '../api/types';
+import { Check, Coffee, Copy, Scissors, X } from 'lucide-react';
+import { businessTypeLabel } from '../lib/cardText';
+import type { BusinessType, PublicUser } from '../api/types';
 
 export const isAdminUser = (user: PublicUser | null | undefined) =>
   user?.role === 'admin' || user?.role === 'superadmin';
@@ -30,6 +31,17 @@ export const initials = (name: string) =>
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() || '')
     .join('') || 'SC';
+
+/** Small "Salon" / "Coffee shop" chip. Missing types fall back to salon. */
+export const TypeChip = ({ type, className = '' }: { type?: BusinessType; className?: string }) => {
+  const coffee = (type ?? 'salon') === 'coffee';
+  return (
+    <span className={`chip type-chip ${coffee ? 'gold' : 'orange'} ${className}`.trim()}>
+      {coffee ? <Coffee size={10} /> : <Scissors size={10} />}
+      {businessTypeLabel(type ?? 'salon')}
+    </span>
+  );
+};
 
 export const Logo = ({ size = 40 }: { size?: number }) => (
   <svg
