@@ -302,6 +302,8 @@ body {
 .salon-details .meeting-row dd { color: var(--gold); }
 .salon-details .interest-row dd { color: var(--text); }
 .salon-details .interest-row .chip { font-size: 9px; padding: 2px 8px; }
+.salon-details .wifi-row dd { color: var(--text); }
+.salon-details .wifi-row .chip { font-size: 9px; padding: 2px 8px; }
 .salon-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; border-top: 1px solid var(--line); padding-top: 11px; margin-top: auto; }
 .salon-foot .faint { font-size: 9.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 380px) {

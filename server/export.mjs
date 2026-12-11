@@ -38,6 +38,7 @@ const headerFor = (type) => [
   'Contact Number',
   'Email',
   'Address',
+  'WiFi',
   'Interest',
   'Meeting',
   'Notes',
@@ -59,6 +60,7 @@ export const cardText = (salon, fallbackType = 'salon') => {
   if (salon.contactNumber) lines.push(`Contact: ${salon.contactNumber}`);
   if (salon.email) lines.push(`Email: ${salon.email}`);
   if (salon.address) lines.push(`Address: ${salon.address}`);
+  lines.push(`WiFi: ${salon.wifi || 'Not captured'}`);
   if (salon.interest) lines.push(`Interest: ${salon.interest}`);
   if (salon.meetingAt) lines.push(`Meeting: ${dateTimeLabel(salon.meetingAt)}`);
   if (salon.notes) lines.push(`Notes: ${salon.notes}`);
@@ -85,6 +87,7 @@ export const buildCsv = (salons, type = '') => {
         salon.contactNumber,
         salon.email,
         salon.address,
+        salon.wifi || '',
         salon.interest || '',
         dateTimeLabel(salon.meetingAt),
         salon.notes || '',

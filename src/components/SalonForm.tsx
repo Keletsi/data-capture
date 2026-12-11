@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { AlertTriangle, Coffee, Save, Scissors } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
-import type { BusinessType, Salon, SalonInput } from '../api/types';
+import type { BusinessType, Salon, SalonInput, WifiStatus } from '../api/types';
 import { Modal } from './ui';
 
 const EMPTY: SalonInput = {
@@ -10,6 +10,7 @@ const EMPTY: SalonInput = {
   contactNumber: '',
   email: '',
   address: '',
+  wifi: '',
   interest: '',
   notes: '',
   meetingAt: '',
@@ -43,6 +44,7 @@ export const SalonForm = ({
           contactNumber: salon.contactNumber,
           email: salon.email,
           address: salon.address,
+          wifi: salon.wifi || '',
           interest: salon.interest || '',
           notes: salon.notes || '',
           meetingAt: toLocalInput(salon.meetingAt),
@@ -58,6 +60,7 @@ export const SalonForm = ({
   const noun = isCoffee ? 'coffee shop' : 'salon';
   const setType = (next: BusinessType) => setForm((current) => ({ ...current, businessType: next }));
   const set = (key: keyof SalonInput) => (value: string) => setForm((current) => ({ ...current, [key]: value }));
+  const setWifi = (value: WifiStatus) => setForm((current) => ({ ...current, wifi: value }));
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -168,6 +171,19 @@ export const SalonForm = ({
               value={form.address}
               onChange={(event) => set('address')(event.target.value)}
             />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="wifi">WiFi on site</label>
+            <select
+              id="wifi"
+              className="field"
+              value={form.wifi || ''}
+              onChange={(event) => setWifi(event.target.value as WifiStatus)}
+            >
+              <option value="">Not captured</option>
+              <option value="Yes">Yes — has WiFi</option>
+              <option value="No">No — no WiFi</option>
+            </select>
           </div>
           <div>
             <label className="field-label" htmlFor="interest">Interest</label>

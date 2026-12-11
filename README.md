@@ -15,11 +15,11 @@ current Sales Trail app, plus Firebase Firestore persistence for accounts and ca
 
 | Area | Detail |
 | --- | --- |
-| **Capture form** | Salon name, owner name, contact number, email, address, **interest** (interested / not interested), **meeting schedule**, notes. Only the salon name is required — blank fields stay blank on the card and in the exports. |
-| **Cards** | Every card shows the details that were captured ("Not given" for blanks), the interest chip, meeting date/time, notes, who captured it and when. Search across all fields. |
+| **Capture form** | **Business type** (salon / coffee shop), name, owner name, contact number, email, address, **WiFi on site** (yes / no / not captured), **interest** (interested / not interested), **meeting schedule**, notes. Only the name is required — blank fields stay blank on the card and in the exports. |
+| **Cards** | Every card shows the details that were captured ("Not given" for blanks), the **WiFi cell**, the interest chip, meeting date/time, notes, who captured it and when. Search across all fields. |
 | **Meeting schedule** | Optional date + time per salon, shown on the card, counted in the *Meetings booked* KPI, and included in both exports. |
 | **Send as text** | Copy one card or the filtered set as clean text blocks. Download the set as `.txt`. |
-| **Send as spreadsheet** | Download CSV (`Salon Name, Owner Name, Contact Number, Email, Address, Interest, Meeting, Notes, Captured By, Captured At`) with a UTF-8 BOM for Excel. |
+| **Send as spreadsheet** | Download a **separate CSV per type** — `salon-cards-…csv` or `coffee-shops-…csv` — with columns `Name, Business Type, Owner Name, Contact Number, Email, Address, WiFi, Interest, Meeting, Notes, Captured By, Captured At` and a UTF-8 BOM for Excel. Salon and coffee-shop rows are never mixed. |
 | **Ownership** | Cards are saved against the logged-in user. Capturers see their own cards; admins see the whole desk and can filter to *All cards* or *Mine*. |
 | **Profile** | Edit name, phone and avatar colour; change password; see capture totals, storage mode, last sync and `secrets.json` status. |
 

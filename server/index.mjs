@@ -94,6 +94,26 @@ const cleanInterest = (value) => {
   return INTEREST_LABELS[raw.toLowerCase()] || raw;
 };
 
+/** WiFi is a simple yes/no cell; blank means the rep did not capture it. */
+const WIFI_LABELS = {
+  yes: 'Yes',
+  y: 'Yes',
+  true: 'Yes',
+  'has wifi': 'Yes',
+  wifi: 'Yes',
+  no: 'No',
+  n: 'No',
+  false: 'No',
+  'no wifi': 'No',
+  none: 'No',
+};
+
+const cleanWifi = (value, existing = '') => {
+  const raw = text(value ?? existing, 20).toLowerCase();
+  if (!raw) return '';
+  return WIFI_LABELS[raw] || '';
+};
+
 /**
  * Business type is the separator between salon cards and coffee-shop cards.
  * Legacy cards carry none; they resolve to `salon`.
@@ -142,6 +162,7 @@ const cleanSalon = (body, existing = null) => {
   const contactNumber = text(body.contactNumber ?? existing?.contactNumber, 40);
   const email = text(body.email ?? existing?.email, 160).toLowerCase();
   const address = text(body.address ?? existing?.address, 260);
+  const wifi = cleanWifi(body.wifi ?? existing?.wifi, existing?.wifi || '');
   const interest = cleanInterest(body.interest ?? existing?.interest);
   const notes = text(body.notes ?? existing?.notes, 600);
   const rawMeeting = text(body.meetingAt ?? existing?.meetingAt, 40);
@@ -159,7 +180,7 @@ const cleanSalon = (body, existing = null) => {
   }
   if (email && !EMAIL_RE.test(email)) throw new Error('Add a valid email address');
 
-  return { businessType, salonName, ownerName, contactNumber, email, address, interest, notes, meetingAt };
+  return { businessType, salonName, ownerName, contactNumber, email, address, wifi, interest, notes, meetingAt };
 };
 
 const canSee = (user, salon) => auth.isAdminRole(user.role) || salon.capturedById === user.id;
@@ -177,6 +198,7 @@ const matchesQuery = (salon, query) => {
     salon.contactNumber,
     salon.email,
     salon.address,
+    salon.wifi,
     salon.interest,
     salon.notes,
     salon.capturedBy,

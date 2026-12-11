@@ -54,6 +54,7 @@ export const Dashboard = ({
           row.contactNumber,
           row.email,
           row.address,
+          row.wifi,
           row.interest,
           row.notes,
           row.capturedBy,

@@ -3,6 +3,9 @@ export type Role = 'rep' | 'admin' | 'superadmin';
 /** What kind of business a card captures. Legacy cards without it are salons. */
 export type BusinessType = 'salon' | 'coffee';
 
+/** Whether the business already has WiFi on site. Blank means not captured. */
+export type WifiStatus = 'Yes' | 'No' | '';
+
 export interface PublicUser {
   id: string;
   name: string;
@@ -25,6 +28,7 @@ export interface Salon {
   contactNumber: string;
   email: string;
   address: string;
+  wifi?: WifiStatus;
   interest?: string;
   notes?: string;
   meetingAt?: string;
@@ -42,6 +46,7 @@ export interface SalonInput {
   contactNumber: string;
   email: string;
   address: string;
+  wifi?: WifiStatus;
   interest?: string;
   notes?: string;
   meetingAt?: string;

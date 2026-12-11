@@ -1,4 +1,4 @@
-import { CalendarDays, Mail, MapPin, Pencil, Phone, Sparkles, Trash2, UserRound } from 'lucide-react';
+import { CalendarDays, Mail, MapPin, Pencil, Phone, Sparkles, Trash2, UserRound, Wifi, WifiOff } from 'lucide-react';
 import type { Salon } from '../api/types';
 import { cardText, dateTimeLabel, salonInitials } from '../lib/cardText';
 import { CopyButton, TypeChip, formatDay } from './ui';
@@ -69,6 +69,18 @@ export const SalonCard = ({
               </a>
             ) : (
               <span className="faint">Not given</span>
+            )}
+          </dd>
+        </div>
+        <div className="wifi-row">
+          <dt>{salon.wifi === 'No' ? <WifiOff size={13} /> : <Wifi size={13} />} WiFi</dt>
+          <dd>
+            {salon.wifi === 'Yes' ? (
+              <span className="chip green">Yes</span>
+            ) : salon.wifi === 'No' ? (
+              <span className="chip red">No</span>
+            ) : (
+              <span className="faint">Not captured</span>
             )}
           </dd>
         </div>
